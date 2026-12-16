@@ -643,9 +643,9 @@ export function App() {
               </p>
             </div>
 
-            {/* Print-Only X-Ray Images Grid (Original + CLAHE Enhanced + Canny) */}
-            {result.original_image && result.enhanced_image && result.edge_image && (
-              <div className="hidden print:grid print:grid-cols-3 gap-4 print-break-inside-avoid">
+            {/* Print-Only X-Ray Images Grid (Original + CLAHE Enhanced) */}
+            {result.original_image && result.enhanced_image && (
+              <div className="hidden print:grid print:grid-cols-2 gap-4 print-break-inside-avoid">
                 <div className="rounded-xl border border-slate-300 bg-white p-2.5">
                   <div className="aspect-square overflow-hidden rounded-lg bg-[#060D18]">
                     <img
@@ -669,19 +669,6 @@ export function App() {
                   </div>
                   <p className="mt-2 text-center text-xs font-bold text-teal-800">
                     الصورة المحسنة بتقنية CLAHE
-                  </p>
-                </div>
-
-                <div className="rounded-xl border border-slate-300 bg-white p-2.5">
-                  <div className="aspect-square overflow-hidden rounded-lg bg-[#060D18]">
-                    <img
-                      src={result.edge_image}
-                      alt="حواف صورة الأشعة باستخدام Canny"
-                      className="h-full w-full object-contain"
-                    />
-                  </div>
-                  <p className="mt-2 text-center text-xs font-bold text-slate-800">
-                    كشف الحواف (Canny Edge)
                   </p>
                 </div>
               </div>
