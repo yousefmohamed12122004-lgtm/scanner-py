@@ -1,7 +1,11 @@
 export interface HealthResponse {
   status: string;
-  model_id: string;
-  roboflow_configured: boolean;
+  ai_provider: string;
+  pathology_model: string;
+  pathology_model_loaded: boolean;
+  segmentation_model_loaded: boolean;
+  models_loading: boolean;
+  model_load_error: string | null;
   mock_mode: boolean;
 }
 
@@ -13,21 +17,43 @@ export interface ImageMetrics {
   contrast: number;
 }
 
+export interface PathologyScoreItem {
+  key: string;
+  arabic_name: string;
+  score: number;
+  band: 'low' | 'moderate' | 'elevated' | string;
+  band_label: string;
+  arabic_description: string;
+  pneumonia_related: boolean;
+}
+
+export interface ModelInfo {
+  ai_provider: string;
+  pathology_model: string;
+  source: string;
+  mock: boolean;
+}
+
 export interface AnalyzeResponse {
-  label: string;
-  confidence: number;
-  probabilities: Record<string, number>;
-  source: 'roboflow' | 'mock' | string;
+  status: 'INVALID_IMAGE' | 'COMPLETED';
+  rejection_reason: string | null;
+  pathology_scores: PathologyScoreItem[];
+  pneumonia_related_scores: PathologyScoreItem[];
+  summary: string | null;
+  limitations: string | null;
+  recommendation: string | null;
+  original_image: string;
   enhanced_image: string;
   edge_image: string;
   histogram: number[];
   metrics: ImageMetrics;
   processing_steps: string[];
+  model_info: ModelInfo;
 }
 
 export type ErrorKind =
   | 'invalid_file'
-  | 'missing_key'
+  | 'model_unavailable'
   | 'backend_unavailable'
   | 'server_error';
 

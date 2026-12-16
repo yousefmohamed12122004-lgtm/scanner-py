@@ -1,265 +1,128 @@
 # Chest X-Ray Pneumonia Screening System
 
-نظام فحص أولي لأشعة الصدر — مشروع وسائط متعددة جامعي يجمع بين معالجة الصور الرقمية بـ **Python / OpenCV** وواجهة ذكاء اصطناعي جاهزة عبر **Roboflow Serverless API** لتقديم فحص مبدئي (`NORMAL` أو `PNEUMONIA`) مع نسبة الثقة.
+نظام فحص الأشعة السينية للصدر — مشروع وسائط متعددة جامعي يجمع بين معالجة الصور الرقمية بـ **Python / OpenCV** ومكتبة **TorchXRayVision** المحلية (بدون أي واجهات ذكاء اصطناعي خارجية أو مفاتيح API) لتقديم درجات فحص أولي (`18` مؤشراً) مع شرح عربي حتمي.
 
-> **تنبيه طبي مهم:** هذا النظام أداة تعليمية وبحثية للفحص المبدئي فقط، ولا يُعد تشخيصًا طبيًا نهائيًا. يجب دائمًا مراجعة النتيجة من قِبل طبيب مختص أو أخصائي أشعة.
+> **تنبيه طبي مهم:** مكتبة **TorchXRayVision** مخصّصة للأبحاث وتطوير البرمجيات فقط. هذا النظام أداة تعليمية للفحص المبدئي وليس جهازاً طبياً أو تشخيصاً نهائياً. يجب دائماً مراجعة النتيجة من قِبل طبيب مختص أو أخصائي أشعة.
 
-## Overview
-
-يقوم المستخدم برفع صورة أشعة صدر، ثم يعالجها الـ Backend باستخدام Python وOpenCV، ويرسل النسخة المجهزة إلى نموذج تصنيف جاهز على Roboflow. تعرض الواجهة نتيجة الفحص ونسبة الثقة، بالإضافة إلى الصورة المحسنة وحواف الصورة والـ Histogram وبعض المقاييس الإحصائية.
-
-## Features
-
-- واجهة عربية RTL مبنية بـ React وTypeScript.
-- رفع الصور بالسحب والإفلات أو اختيار ملف.
-- دعم صيغ `JPG` و`JPEG` و`PNG` و`WEBP` حتى `10 MB`.
-- معالجة الصور في الذاكرة دون حفظها على القرص أو في قاعدة بيانات.
-- تصحيح اتجاه الصورة وإزالة بيانات EXIF.
-- تحسين التباين باستخدام CLAHE.
-- استخراج الحواف باستخدام Canny Edge Detection.
-- عرض Histogram مكوّن من 256 مستوى شدة.
-- حساب مقاييس مثل متوسط السطوع والانحراف المعياري والتباين.
-- تصنيف الصورة إلى `NORMAL` أو `PNEUMONIA` باستخدام نموذج Roboflow جاهز.
-- وضع تجريبي اختياري `MOCK_AI` لاختبار الواجهة دون استدعاء Roboflow.
-- إخفاء مفتاح Roboflow داخل الـ Backend وعدم تعريضه في الـ Frontend.
+---
 
 ## Architecture
 
 ```text
-React + TypeScript Frontend (Vercel)
-                |
-                | Upload chest X-ray
-                v
-FastAPI Backend (Railway)
-                |
-                | Python + OpenCV preprocessing
-                v
-Roboflow Serverless API
-                |
-                | NORMAL / PNEUMONIA + confidence
-                v
-React displays the result and image-processing outputs
+React frontend on Vercel (Arabic RTL)
+        ↓ upload image (multipart/form-data)
+FastAPI backend on Railway
+        ↓ file validation + OpenCV preprocessing + deterministic gate
+TorchXRayVision anatomical segmentation gate (PSPNet)
+        ├─ anatomy not plausible → INVALID_IMAGE
+        └─ frontal chest anatomy plausible
+                ↓
+        TorchXRayVision DenseNet-121 (densenet121-res224-all)
+                ↓ 18 independent preliminary screening scores
+Deterministic Arabic explanation templates in backend
+                ↓
+React displays scores, processed images, histogram, and limitations
 ```
+
+No external AI API, LLM, or API key is used.
+
+---
 
 ## Project Structure
 
 ```text
 chest-xray-pneumonia-screening/
 ├── backend/
-│   ├── main.py                # FastAPI app, CORS, /health and /analyze endpoints
-│   ├── image_processing.py    # Pillow and OpenCV preprocessing
-│   ├── roboflow_client.py     # Roboflow client and MOCK_AI mode
-│   ├── requirements.txt       # Python dependencies
-│   ├── .env.example           # Backend environment template
+│   ├── main.py                # FastAPI app, lifespan model loading, /health and /analyze
+│   ├── image_processing.py    # Pillow & OpenCV gate + [-1024, 1024] tensor prep + CLAHE/Canny/Histogram
+│   ├── xray_model.py          # Startup-loaded DenseNet-121 & PSPNet, threadpool + semaphore, MOCK_AI
+│   ├── arabic_explanations.py # Deterministic Arabic names, descriptions, score bands & limitations
+│   ├── requirements.txt       # CPU-only PyTorch wheels + TorchXRayVision + FastAPI/OpenCV
+│   ├── .env.example           # Backend environment template (no AI API keys needed)
 │   └── tests/
-│       └── test_api.py        # Pytest suite with a mocked Roboflow client
+│       └── test_api.py        # Pytest suite with mocked TorchXRayVision models
 ├── frontend/
 │   ├── src/
-│   │   ├── App.tsx            # Arabic RTL UI, upload, pipeline and results
+│   │   ├── App.tsx            # Arabic RTL UI, upload, pipeline, INVALID_IMAGE & COMPLETED views
 │   │   ├── components/
-│   │   │   ├── CompareSlider.tsx
-│   │   │   └── HistogramChart.tsx
+│   │   │   ├── CompareSlider.tsx   # Before/After CLAHE comparison slider
+│   │   │   └── HistogramChart.tsx  # 256-bin grayscale intensity histogram
 │   │   ├── types.ts           # TypeScript API types
-│   │   └── index.css          # Tailwind CSS and print styles
-│   ├── .env.example           # Frontend environment template
+│   │   └── index.css          # Tailwind CSS v4 & print styles
+│   ├── .env.example           # VITE_API_URL template
 │   ├── index.html
 │   ├── package.json
-│   └── vite.config.ts         # Vite configured on port 3001
+│   └── vite.config.ts         # Configured on port 3001
 ├── .gitignore
 └── README.md
 ```
 
-## Tech Stack
+---
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Lucide Icons
-- **Backend:** Python, FastAPI, Uvicorn
-- **Image Processing:** OpenCV Headless, NumPy, Pillow
-- **AI Inference:** Roboflow Inference SDK
-- **Model:** `chest-x-rays-qjmia/3`
-- **Frontend Hosting:** Vercel
-- **Backend Hosting:** Railway
+## Image-Type & Anatomy Gate (and Limitations)
 
-## Image Processing Pipeline
+Before running pathology scoring, the backend applies a two-stage gate:
 
-1. **Validation:** التحقق من صيغة الصورة وحجمها وقابليتها لفك الترميز.
-2. **EXIF Correction:** تصحيح اتجاه الصورة وإزالة بيانات EXIF.
-3. **RGB Conversion:** تحويل الصورة إلى RGB.
-4. **Resize:** تجهيز نسخة `640×640` للنموذج مع أقل قدر ممكن من المعالجة.
-5. **CLAHE:** إنشاء نسخة محسنة التباين للعرض والمقارنة.
-6. **Canny:** استخراج حواف الصورة لأغراض تعليمية وعرضية.
-7. **Histogram and Metrics:** حساب Histogram ومقاييس السطوع والتباين والانحراف المعياري.
+1. **Deterministic OpenCV/NumPy Gate (`image_processing.py`):**
+   - Supported format (`JPG`, `JPEG`, `PNG`, `WEBP`) and max `10 MB`
+   - Minimum dimensions (`128×128`) and reasonable chest X-ray aspect ratio (`0.45`–`2.20`)
+   - Colorfulness/saturation & grayscale-ratio checks to reject colorful screenshots and photos
+   - Blank / near-uniform image rejection
+2. **TorchXRayVision Anatomical Segmentation Gate (`PSPNet`):**
+   - Segments `Left Lung`, `Right Lung`, and `Heart` on `512×512` input
+   - Rejects uploads (`INVALID_IMAGE`) when required anatomy is absent, too small/large, or implausibly positioned
 
-لا يتم إرسال صورة Canny أو أي صورة معالجة بشدة إلى نموذج الذكاء الاصطناعي؛ يتم إرسال النسخة المجهزة بصورة بسيطة حتى تظل قريبة من الصورة الأصلية.
+**Honest limitation:** This two-stage gate significantly reduces invalid uploads (such as website screenshots or ordinary color photos), but it is a heuristic/research filter and cannot guarantee that every non-X-ray image will be rejected.
 
-## API Endpoints
+---
 
-### `GET /health`
+## Railway CPU & Memory Considerations
 
-يتحقق من حالة الـ Backend وإعدادات Roboflow ووضع Mock.
+- `backend/requirements.txt` uses `--extra-index-url https://download.pytorch.org/whl/cpu` with CPU-only `torch` and `torchvision` wheels (no CUDA/NVIDIA packages).
+- Both `DenseNet-121` and `PSPNet` are loaded **once at FastAPI startup** (`lifespan`), using `model.eval()` and `torch.inference_mode()`.
+- CPU threads are capped via `TORCH_NUM_THREADS` (default `2`), inference runs inside `run_in_threadpool`, and concurrent inference is serialized with a `threading.Semaphore(1)` to prevent memory spikes.
+- On low-RAM Railway plans (e.g. `512 MB`), loading both `DenseNet-121` and `PSPNet` plus PyTorch runtime can approach or exceed memory limits; a `1 GB+` RAM plan is recommended, and `TORCHXRAYVISION_CACHE_DIR` can point to a persistent volume so weights are not re-downloaded on every restart.
 
-### `POST /analyze`
-
-يستقبل صورة أشعة صدر في حقل `file` باستخدام `multipart/form-data`، ثم يعيد:
-
-- نتيجة التصنيف.
-- نسبة الثقة.
-- احتمالات الفئات المتاحة من النموذج.
-- مصدر النتيجة: Roboflow أو Mock.
-- الصورة المحسنة بـ CLAHE.
-- صورة الحواف.
-- الـ Histogram.
-- مقاييس الصورة وخطوات المعالجة.
+---
 
 ## Environment Variables
 
+### Backend (`backend/.env`)
+
+```env
+TORCHXRAYVISION_WEIGHTS=densenet121-res224-all
+TORCHXRAYVISION_CACHE_DIR=
+FRONTEND_ORIGINS=https://scanner-py.vercel.app,http://localhost:3001
+MOCK_AI=false
+TORCH_NUM_THREADS=2
+```
+
+### Frontend (`frontend/.env`)
+
+```env
+VITE_API_URL=http://localhost:8000
+```
+
+No AI API key is required for either Vercel or Railway.
+
+---
+
+## Running Locally & Testing
+
 ### Backend
-
-انسخ `backend/.env.example` إلى `backend/.env`، ثم أضف مفتاح Roboflow الخاص بك:
-
-```env
-ROBOFLOW_API_KEY=your_private_roboflow_api_key_here
-FRONTEND_ORIGINS=http://localhost:3001
-MOCK_AI=false
-```
-
-> لا ترفع ملف `.env` إلى GitHub، ولا تضع مفتاح Roboflow في الـ Frontend أو تضيف له البادئة `VITE_`.
-
-### Frontend
-
-انسخ `frontend/.env.example` إلى `frontend/.env`:
-
-```env
-VITE_API_URL=http://127.0.0.1:8000
-```
-
-## Running Locally
-
-### 1. Backend
-
-```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\activate
-pip install -r requirements.txt
-copy .env.example .env
-uvicorn main:app --host 127.0.0.1 --port 8000 --reload
-```
-
-بعد تشغيله، افتح:
-
-```text
-http://127.0.0.1:8000/health
-```
-
-### 2. Frontend
-
-افتح Terminal آخر:
-
-```powershell
-cd frontend
-npm install
-copy .env.example .env
-npm run dev
-```
-
-ثم افتح:
-
-```text
-http://localhost:3001
-```
-
-## Mock / Demo Mode
-
-لاختبار الواجهة وخطوات معالجة الصور دون استدعاء Roboflow، عيّن القيمة التالية في `backend/.env`:
-
-```env
-MOCK_AI=true
-```
-
-ثم أعد تشغيل الـ Backend. ستظهر النتيجة بمصدر `mock` وسيعرض الـ Frontend تحذيرًا واضحًا بأن النتيجة تجريبية.
-
-لاستخدام النموذج الحقيقي:
-
-```env
-MOCK_AI=false
-```
-
-مع إضافة `ROBOFLOW_API_KEY` صحيح في الـ Backend.
-
-## Running Backend Tests
-
-تستخدم الاختبارات Mock لخدمة Roboflow، لذلك لا تحتاج إلى مفتاح API أو اتصال بالإنترنت:
 
 ```powershell
 cd backend
 .\.venv\Scripts\python.exe -m pytest -v
+.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-## Deployment
+### Frontend
 
-### 1. Backend on Railway
-
-أنشئ مشروعًا جديدًا في Railway واختر **Deploy from GitHub Repo**، ثم اختر هذا المستودع واضبط الخدمة كالتالي:
-
-```text
-Root Directory: backend
-Start Command: uvicorn main:app --host 0.0.0.0 --port $PORT
-Healthcheck Path: /health
+```powershell
+cd frontend
+npm install
+npm run dev
 ```
 
-أضف متغيرات البيئة التالية في Railway:
-
-```env
-ROBOFLOW_API_KEY=<your private Roboflow key>
-FRONTEND_ORIGINS=http://localhost:3001
-MOCK_AI=false
-```
-
-بعد نجاح النشر، افتح **Settings → Networking** واضغط **Generate Domain** للحصول على رابط الـ Backend، ثم تحقق من:
-
-```text
-https://<your-railway-domain>/health
-```
-
-### 2. Frontend on Vercel
-
-أنشئ مشروعًا جديدًا في Vercel من المستودع نفسه واضبطه كالتالي:
-
-```text
-Root Directory: frontend
-Build Command: npm run build
-Output Directory: dist
-```
-
-أضف متغير البيئة التالي:
-
-```env
-VITE_API_URL=https://<your-railway-domain>
-```
-
-لا تضف `/` في نهاية رابط Railway.
-
-### 3. Update Backend CORS
-
-بعد نشر الـ Frontend والحصول على رابط Vercel، حدّث متغير `FRONTEND_ORIGINS` في Railway:
-
-```env
-FRONTEND_ORIGINS=https://<your-vercel-domain>,http://localhost:3001
-```
-
-لا تضف `/` في نهاية رابط Vercel، ثم أعد نشر خدمة الـ Backend إذا لم يتم ذلك تلقائيًا.
-
-## Security Notes
-
-- مفتاح Roboflow موجود في الـ Backend فقط.
-- لا يتم حفظ صور المستخدمين على القرص أو في قاعدة بيانات.
-- تتم إزالة بيانات EXIF من الصور المعروضة.
-- ملفات `.env` مستبعدة من Git عبر `.gitignore`.
-- لا تشارك مفتاح API في الصور أو الرسائل أو المستودع.
-
-## Limitations
-
-- النظام مخصص للتعليم والعرض الجامعي فقط.
-- النتيجة فحص مبدئي وليست تشخيصًا طبيًا.
-- دقة النتيجة تعتمد على النموذج الجاهز وبيانات تدريبه وجودة الصورة المدخلة.
-- قد يحتاج الـ Backend إلى وقت قصير للاستيقاظ بعد فترة من عدم الاستخدام حسب خطة الاستضافة.
+Open `http://localhost:3001`.
