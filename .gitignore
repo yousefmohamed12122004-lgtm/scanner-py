@@ -4,7 +4,8 @@
 .env.*.local
 backend/.env
 frontend/.env
-
+nih-chest-xray-20-disease-test-images/
+nih-chest-xray-20-disease-train-images/
 # Python
 __pycache__/
 *.py[cod]
