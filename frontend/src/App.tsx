@@ -623,6 +623,70 @@ export function App() {
         {/* Results Workstation */}
         {result && (
           <section id="results" className="space-y-6" aria-live="polite">
+            {/* Print-Only Medical Report Header */}
+            <div className="hidden print:block rounded-xl border border-slate-300 bg-slate-50 p-4">
+              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+                <div>
+                  <h2 className="text-lg font-extrabold text-slate-900">
+                    تقرير الفحص الأولي لأشعة الصدر السينية
+                  </h2>
+                  <p className="font-mono-tech text-xs text-slate-600">
+                    Chest X-Ray Screening Report • {result.model_info.pathology_model} ({result.model_info.source})
+                  </p>
+                </div>
+                <span className="font-mono-tech text-xs text-slate-600">
+                  {new Date().toLocaleDateString('ar-EG')}
+                </span>
+              </div>
+              <p className="mt-2 text-xs text-slate-700">
+                تقرير تعليمي للفحص المبدئي باستخدام OpenCV و TorchXRayVision — لا يُعد تشخيصاً طبياً نهائياً ويجب مراجعته من قِبل طبيب أو أخصائي أشعة.
+              </p>
+            </div>
+
+            {/* Print-Only X-Ray Images Grid (Original + CLAHE Enhanced + Canny) */}
+            {result.original_image && result.enhanced_image && result.edge_image && (
+              <div className="hidden print:grid print:grid-cols-3 gap-4 print-break-inside-avoid">
+                <div className="rounded-xl border border-slate-300 bg-white p-2.5">
+                  <div className="aspect-square overflow-hidden rounded-lg bg-[#060D18]">
+                    <img
+                      src={result.original_image}
+                      alt="صورة الأشعة الأصلية"
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                  <p className="mt-2 text-center text-xs font-bold text-slate-800">
+                    الصورة الأصلية (EXIF Stripped)
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-teal-400 bg-white p-2.5">
+                  <div className="aspect-square overflow-hidden rounded-lg bg-[#060D18]">
+                    <img
+                      src={result.enhanced_image}
+                      alt="صورة الأشعة بعد تحسين التباين CLAHE"
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                  <p className="mt-2 text-center text-xs font-bold text-teal-800">
+                    الصورة المحسنة بتقنية CLAHE
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-300 bg-white p-2.5">
+                  <div className="aspect-square overflow-hidden rounded-lg bg-[#060D18]">
+                    <img
+                      src={result.edge_image}
+                      alt="حواف صورة الأشعة باستخدام Canny"
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
+                  <p className="mt-2 text-center text-xs font-bold text-slate-800">
+                    كشف الحواف (Canny Edge)
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Mock Warning Banner */}
             {result.model_info?.mock && (
               <div className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-xs">
