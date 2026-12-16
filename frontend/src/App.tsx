@@ -15,6 +15,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
+  Stethoscope,
   Trash2,
   UploadCloud,
   WifiOff,
@@ -300,7 +301,7 @@ export function App() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-500/15 text-cyan-300 ring-1 ring-cyan-400/30">
-              <Activity className="h-5 w-5" />
+              <Stethoscope className="h-5 w-5" />
             </div>
             <div>
               <h1 className="text-sm font-bold tracking-tight sm:text-base">
@@ -556,7 +557,7 @@ export function App() {
                 {isAnalyzing ? (
                   <>
                     <Loader2 className="h-5 w-5 animate-spin" />
-                    جاري فحص الصورة وتحليلها محلياً...
+                    جاري فحص الصورة وتحليلها ...
                   </>
                 ) : (
                   <>
